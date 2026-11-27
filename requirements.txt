@@ -1,0 +1,8 @@
+# Exact versions used to train and save the model (Python 3.13)
+tensorflow==2.21.0
+keras==3.13.2
+scikit-learn==1.6.1
+pandas==2.2.3
+numpy==2.4.6
+joblib==1.6.0
+gradio==6.31.0

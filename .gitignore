@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Gradio
+.gradio/
+flagged/
+
+# Packaging output from the notebook's Deployment section (unzip the bundle; don't commit the zip itself)
+deployment_bundle.zip
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude Code instruction file (kept locally, not part of the project)
+CLAUDE.md
+
+# Report draft (kept locally; the final report is submitted separately)
+Network Intrusion Detection_Report.docx

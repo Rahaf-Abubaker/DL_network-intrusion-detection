@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Intrusion Detection</title>
+<meta name="description" content="Autoencoder-based network intrusion detection on the NSL-KDD dataset, running entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F1F5F9; --surface: #FFFFFF; --surface-2: #F8FAFC; --border: #E2E8F0;
+    --text: #0F172A; --muted: #64748B; --label: #155E75;
+    --primary: #0891B2; --primary-2: #2563EB; --ring: rgba(8, 145, 178, .22);
+    --attack: #B91C1C; --attack-bg: #FEF2F2; --attack-border: #FECACA; --attack-bar: #EF4444;
+    --normal: #15803D; --normal-bg: #F0FDF4; --normal-border: #BBF7D0; --normal-bar: #22C55E;
+    --changed: #D97706;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, .08);
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0B1220; --surface: #111A2E; --surface-2: #0E1628; --border: #1F2A40;
+      --text: #E2E8F0; --muted: #94A3B8; --label: #67E8F9; --ring: rgba(103, 232, 249, .25);
+      --attack: #FCA5A5; --attack-bg: #2A1316; --attack-border: #7F1D1D;
+      --normal: #86EFAC; --normal-bg: #0E2A1A; --normal-border: #166534;
+      --changed: #FBBF24;
+      --shadow: 0 1px 3px rgba(0, 0, 0, .45); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 40px; }
+
+  /* Header */
+  .hero {
+    background: linear-gradient(120deg, #0E7490 0%, #2563EB 100%); color: #fff;
+    border-radius: 20px; padding: 28px 30px; box-shadow: 0 12px 32px rgba(37, 99, 235, .22);
+  }
+  .hero-top { display: flex; gap: 16px; align-items: center; }
+  .logo { font-size: 40px; line-height: 1; }
+  .hero h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); font-weight: 700; letter-spacing: -.01em; }
+  .hero p { margin: 6px 0 0; color: #E0F2FE; max-width: 760px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .badge {
+    background: rgba(255, 255, 255, .15); border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 500;
+  }
+
+  /* Toolbar: tabs + model choice */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    margin: 22px 0 18px;
+  }
+  .tabs, .segmented {
+    display: inline-flex; gap: 4px; padding: 4px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .tabs button, .segmented button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 14px;
+    padding: 8px 14px; border-radius: 9px; cursor: pointer; transition: background .2s, color .2s;
+  }
+  .tabs button:hover, .segmented button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"], .segmented button[aria-pressed="true"] {
+    background: linear-gradient(90deg, var(--primary), var(--primary-2)); color: #fff;
+  }
+  .segmented small { font-weight: 500; opacity: .8; margin-left: 4px; }
+  .toolbar-label { font-size: 13px; color: var(--muted); font-weight: 600; margin-right: 6px; }
+
+  /* Cards and layout */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 18px;
+  }
+  .card h3 { margin: 0 0 12px; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+  .sticky { position: sticky; top: 16px; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } .sticky { position: static; } }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+
+  /* Record picker */
+  .picker-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .picker-row .field { flex: 1 1 160px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+    transition: transform .15s, box-shadow .15s, border-color .15s;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, .08); border-color: var(--primary); }
+  .btn:focus-visible, .tabs button:focus-visible, .segmented button:focus-visible, summary:focus-visible {
+    outline: none; box-shadow: 0 0 0 3px var(--ring);
+  }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+
+  /* Feature groups */
+  details.group {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); margin-top: 12px; overflow: hidden;
+  }
+  details.group summary {
+    list-style: none; cursor: pointer; padding: 14px 18px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  details.group summary::-webkit-details-marker { display: none; }
+  details.group summary::after { content: "▾"; color: var(--muted); transition: transform .2s; }
+  details.group[open] summary::after { transform: rotate(180deg); }
+  .count {
+    margin-left: auto; font-size: 12px; color: var(--label); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px;
+  }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; padding: 2px 18px 18px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--label); margin-bottom: 4px; overflow-wrap: anywhere; }
+  input, select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
+  .field.changed input, .field.changed select { border-color: var(--changed); }
+  .field.changed label::after { content: " · edited"; color: var(--changed); font-weight: 500; }
+  .field.invalid input { border-color: var(--attack-bar); box-shadow: 0 0 0 3px rgba(239, 68, 68, .15); }
+
+  /* Result panel */
+  .verdict {
+    border-radius: 16px; padding: 24px 18px; text-align: center; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--muted); transition: background .35s, border-color .35s, color .35s;
+  }
+  .verdict.attack { background: var(--attack-bg); border-color: var(--attack-border); color: var(--attack); }
+  .verdict.normal { background: var(--normal-bg); border-color: var(--normal-border); color: var(--normal); }
+  .verdict .title { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .verdict .detail { font-size: 14px; opacity: .9; margin-top: 6px; }
+  .probs { margin-top: 18px; display: grid; gap: 12px; }
+  .prob-head { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+  .bar { height: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; border-radius: 999px; transition: width .45s ease; }
+  .truth { margin-top: 16px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); }
+  .pill.ok { background: var(--normal-bg); color: var(--normal); border-color: var(--normal-border); }
+  .pill.bad { background: var(--attack-bg); color: var(--attack); border-color: var(--attack-border); }
+  .pill.attack { background: var(--attack-bg); color: var(--attack); border-color: var(--attack-border); }
+  .pill.normal { background: var(--normal-bg); color: var(--normal); border-color: var(--normal-border); }
+
+  /* Test-set tab */
+  .progress { height: 6px; background: var(--surface); border-radius: 999px; overflow: hidden; margin-bottom: 16px; border: 1px solid var(--border); }
+  .progress > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--primary-2)); transition: width .1s; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .stat .value { font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+  .stat .label { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .test-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 880px) { .test-grid { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .cm td, .cm th { text-align: center; }
+  .cm td.cell { font-size: 20px; font-weight: 700; border-radius: 10px; border: 3px solid var(--surface); }
+  .cm .good { background: var(--normal-bg); color: var(--normal); }
+  .cm .wrong { background: var(--attack-bg); color: var(--attack); }
+  .cm .sub { display: block; font-size: 12px; font-weight: 500; opacity: .85; }
+  .meaning { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; }
+  .table-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .table-head h3 { margin: 0; }
+  .table-wrap { overflow-x: auto; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 14px; }
+  .filters .btn[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); }
+
+  .status { text-align: center; padding: 60px 16px; color: var(--muted); }
+  .status.error { color: var(--attack); }
+  footer { margin-top: 28px; color: var(--muted); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-top">
+      <div class="logo" aria-hidden="true">🛡️</div>
+      <div>
+        <h1>Network Intrusion Detection System</h1>
+        <p>An autoencoder-based classifier trained on the NSL-KDD dataset. Check a single network connection, or review how the model performs on the whole test set.</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">Autoencoder + classification head</span>
+      <span class="badge">NSL-KDD · 22,544 test connections</span>
+      <span class="badge">Runs in your browser · nothing is uploaded</span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="true">🔍 Check a connection</button>
+      <button type="button" role="tab" id="tab-test" aria-controls="panel-test" aria-selected="false">📊 Test-set results</button>
+    </div>
+    <div>
+      <span class="toolbar-label">Model</span>
+      <div class="segmented" role="group" aria-label="Select model" id="model-buttons"></div>
+    </div>
+  </div>
+
+  <div id="status" class="status">Loading the model…</div>
+
+  <!-- Tab 1: classify one connection -->
+  <section id="panel-check" role="tabpanel" aria-labelledby="tab-check" hidden>
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="picker-row">
+            <div class="field">
+              <label for="record-index">Test record number</label>
+              <input id="record-index" type="number" min="0" step="1" value="0">
+            </div>
+            <button type="button" class="btn" id="load-btn">Load record</button>
+            <button type="button" class="btn" id="random-btn">🎲 Random record</button>
+          </div>
+          <p class="hint" id="record-note"></p>
+        </div>
+        <div id="groups"></div>
+      </div>
+
+      <aside class="sticky">
+        <div class="card">
+          <div id="verdict" class="verdict" aria-live="polite">
+            <div class="title">No prediction yet</div>
+            <div class="detail">Load a record to start.</div>
+          </div>
+          <div class="probs" id="probs"></div>
+          <div class="truth" id="truth"></div>
+          <p class="hint">The prediction updates instantly as you edit any value.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Tab 2: whole test set -->
+  <section id="panel-test" role="tabpanel" aria-labelledby="tab-test" hidden>
+    <div class="progress" id="progress" hidden><span></span></div>
+    <div class="stats" id="stats"></div>
+    <div class="test-grid">
+      <div class="card">
+        <h3>Confusion matrix</h3>
+        <div id="cm"></div>
+      </div>
+      <div class="card">
+        <h3>What this means for intrusion detection</h3>
+        <ul class="meaning" id="meaning"></ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-head">
+        <h3>Test dataset predictions</h3>
+        <div class="filters" role="group" aria-label="Filter rows">
+          <button type="button" class="btn small" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="btn small" data-filter="correct" aria-pressed="false">Correct</button>
+          <button type="button" class="btn small" data-filter="incorrect" aria-pressed="false">Incorrect</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Record</th><th>Actual Class</th><th>Predicted Class</th><th>Confidence</th><th>Result</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" class="btn small" id="prev-page">← Previous</button>
+        <span id="page-info"></span>
+        <button type="button" class="btn small" id="next-page">Next →</button>
+      </div>
+    </div>
+  </section>
+
+  <footer id="footer">Autoencoder (122 → 64 → 16) with a classification head · trained on NSL-KDD in Google Colab · predictions are calculated in your browser</footer>
+</div>
+
+<script src="nids.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const DISPLAY = { anomaly: "Attack (anomaly)", normal: "Normal" };
+  const SHORT = { "Original Model": "Original model", "Hyperparameter-Tuned Model": "Tuned model" };
+  // The 41 features in the standard NSL-KDD groups; only the first group starts open
+  const GROUPS = [
+    ["Basic connection features", ["duration", "protocol_type", "service", "flag", "src_bytes", "dst_bytes",
+      "land", "wrong_fragment", "urgent"]],
+    ["Content features", ["hot", "num_failed_logins", "logged_in", "num_compromised", "root_shell",
+      "su_attempted", "num_root", "num_file_creations", "num_shells", "num_access_files",
+      "num_outbound_cmds", "is_host_login", "is_guest_login"]],
+    ["Traffic features (last 2 seconds)", ["count", "srv_count", "serror_rate", "srv_serror_rate",
+      "rerror_rate", "srv_rerror_rate", "same_srv_rate", "diff_srv_rate", "srv_diff_host_rate"]],
+    ["Host-based features (last 100 connections to the same host)", ["dst_host_count", "dst_host_srv_count",
+      "dst_host_same_srv_rate", "dst_host_diff_srv_rate", "dst_host_same_src_port_rate",
+      "dst_host_srv_diff_host_rate", "dst_host_serror_rate", "dst_host_srv_serror_rate",
+      "dst_host_rerror_rate", "dst_host_srv_rerror_rate"]],
+  ];
+  const PAGE_SIZE = 50;
+
+  const state = {
+    spec: null, layers: {}, records: [], model: "Original Model", tab: "check",
+    loaded: null, results: {}, running: null, filter: "all", page: 0,
+  };
+  const fields = {};
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString("en-US");
+  const pct = (p, digits = 1) => (p * 100).toFixed(digits) + "%";
+  const label = (cls) => DISPLAY[cls] || cls;
+  const argmax = (p) => { let best = 0; for (let k = 1; k < p.length; k++) if (p[k] > p[best]) best = k; return best; };
+
+  async function init() {
+    try {
+      const [spec, csv] = await Promise.all([
+        fetch("model.json").then((r) => { if (!r.ok) throw new Error(); return r.json(); }),
+        fetch("test_data.csv").then((r) => { if (!r.ok) throw new Error(); return r.text(); }),
+      ]);
+      state.spec = spec;
+      for (const [name, m] of Object.entries(spec.models)) state.layers[name] = NIDS.prepareLayers(m.layers);
+      state.records = NIDS.parseRecords(csv, Object.keys(spec.categories).concat(["class"]));
+    } catch (err) {
+      const status = $("status");
+      status.textContent = "Couldn't load the model files. If you opened this page straight from your computer, " +
+        "run a local web server in the docs folder (python -m http.server) or use the GitHub Pages link.";
+      status.classList.add("error");
+      return;
+    }
+    $("status").hidden = true;
+    $("record-index").max = state.records.length - 1;
+    setupModelButtons();
+    buildForm();
+    setupPicker();
+    setupTabs();
+    setupTable();
+    loadRecord(0);
+    showTab(location.hash === "#test" ? "test" : "check");
+  }
+
+  // ---------------- Model choice ----------------
+  function setupModelButtons() {
+    const box = $("model-buttons");
+    for (const [name, m] of Object.entries(state.spec.models)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.model = name;
+      b.setAttribute("aria-pressed", String(name === state.model));
+      b.textContent = SHORT[name] || name;
+      if (m.learning_rate) {
+        const s = document.createElement("small");
+        s.textContent = "lr " + m.learning_rate;
+        b.appendChild(s);
+      }
+      b.addEventListener("click", () => {
+        state.model = name;
+        box.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        classify();
+        if (state.tab === "test") runTest();
+      });
+      box.appendChild(b);
+    }
+  }
+
+  // ---------------- Tab 1: form ----------------
+  function buildForm() {
+    const features = state.spec.features;
+    const listed = new Set(GROUPS.flatMap((g) => g[1]));
+    const groups = GROUPS.map(([title, cols]) => [title, cols.filter((c) => features.includes(c))]);
+    const others = features.filter((c) => !listed.has(c));
+    if (others.length) groups.push(["Other features", others]);
+
+    groups.forEach(([title, cols], g) => {
+      const details = document.createElement("details");
+      details.className = "group";
+      details.open = g === 0;
+      const summary = document.createElement("summary");
+      const t = document.createElement("span");
+      t.textContent = title;
+      const c = document.createElement("span");
+      c.className = "count";
+      c.textContent = cols.length + " features";
+      summary.append(t, c);
+      const grid = document.createElement("div");
+      grid.className = "fields";
+      for (const col of cols) {
+        const wrap = document.createElement("div");
+        wrap.className = "field";
+        const lab = document.createElement("label");
+        lab.textContent = col;
+        lab.htmlFor = "f-" + col;
+        let input;
+        if (state.spec.categories[col]) {
+          input = document.createElement("select");
+          for (const cat of state.spec.categories[col]) input.add(new Option(cat, cat));
+        } else {
+          input = document.createElement("input");
+          input.type = "number";
+          input.min = "0";
+          input.step = "any";
+          input.inputMode = "decimal";
+        }
+        input.id = "f-" + col;
+        input.addEventListener("input", classify);
+        fields[col] = input;
+        wrap.append(lab, input);
+        grid.appendChild(wrap);
+      }
+      details.append(summary, grid);
+      $("groups").appendChild(details);
+    });
+  }
+
+  function setupPicker() {
+    $("load-btn").addEventListener("click", () => loadRecord($("record-index").value));
+    $("record-index").addEventListener("keydown", (e) => { if (e.key === "Enter") loadRecord(e.target.value); });
+    $("random-btn").addEventListener("click", () => loadRecord(Math.floor(Math.random() * state.records.length)));
+  }
+
+  function setField(col, value) {
+    const el = fields[col];
+    if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === String(value))) {
+      el.add(new Option(value + " (not seen in training)", value));   // the encoder treats it as all zeros
+    }
+    el.value = String(value);
+  }
+
+  function loadRecord(i) {
+    const n = state.records.length;
+    i = Math.max(0, Math.min(n - 1, Math.trunc(Number(i) || 0)));
+    state.loaded = state.records[i];
+    state.loadedIndex = i;
+    $("record-index").value = i;
+    $("record-note").textContent = `Showing test record ${fmt(i)} (records are numbered 0 – ${fmt(n - 1)}). ` +
+      "Edit any value below to see how the prediction changes.";
+    for (const col of state.spec.features) setField(col, state.loaded[col]);
+    classify();
+  }
+
+  function readForm() {
+    const record = {}, invalid = [];
+    for (const col of state.spec.features) {
+      const el = fields[col];
+      if (el.tagName === "SELECT") { record[col] = el.value; continue; }
+      const text = el.value.trim();
+      const v = Number(text);
+      if (text === "" || !Number.isFinite(v) || v < 0) invalid.push(col);
+      record[col] = v;
+    }
+    return { record, invalid };
+  }
+
+  function classify() {
+    if (!state.loaded) return;
+    const { record, invalid } = readForm();
+    let edited = 0;
+    for (const col of state.spec.features) {
+      const changed = String(record[col]) !== String(state.loaded[col]);
+      edited += changed;
+      fields[col].parentElement.classList.toggle("changed", changed);
+      fields[col].parentElement.classList.toggle("invalid", invalid.includes(col));
+    }
+    if (invalid.length) {
+      renderVerdict("", "Check the highlighted values",
+        `${invalid.length} value${invalid.length > 1 ? "s are" : " is"} empty or negative.`);
+      $("probs").innerHTML = "";
+      $("truth").textContent = "";
+      return;
+    }
+    const probs = NIDS.predict(state.layers[state.model], NIDS.encode(record, state.spec.inputs));
+    const classes = state.spec.classes;
+    const best = argmax(probs);
+    const isAttack = classes[best] === "anomaly";
+    renderVerdict(isAttack ? "attack" : "normal", isAttack ? "⚠️ Attack detected" : "✅ Normal traffic",
+      `${pct(probs[best])} confidence · ${SHORT[state.model] || state.model}`);
+    renderProbs(probs);
+    renderTruth(classes[best], edited);
+  }
+
+  function renderVerdict(kind, title, detail) {
+    const v = $("verdict");
+    v.className = "verdict " + kind;
+    v.innerHTML = "";
+    const t = document.createElement("div");
+    t.className = "title";
+    t.textContent = title;
+    const d = document.createElement("div");
+    d.className = "detail";
+    d.textContent = detail;
+    v.append(t, d);
+  }
+
+  function renderProbs(probs) {
+    const box = $("probs");
+    box.innerHTML = "";
+    state.spec.classes.forEach((cls, k) => {
+      const row = document.createElement("div");
+      row.innerHTML = `<div class="prob-head"><span></span><span></span></div><div class="bar"><span></span></div>`;
+      row.querySelector(".prob-head span:first-child").textContent = label(cls);
+      row.querySelector(".prob-head span:last-child").textContent = pct(probs[k]);
+      const fill = row.querySelector(".bar > span");
+      fill.style.background = cls === "anomaly" ? "var(--attack-bar)" : "var(--normal-bar)";
+      box.appendChild(row);
+      requestAnimationFrame(() => { fill.style.width = pct(probs[k], 2); });
+    });
+  }
+
+  function renderTruth(predicted, edited) {
+    const box = $("truth");
+    box.innerHTML = "";
+    if (edited) {
+      box.textContent = `You edited ${edited} value${edited > 1 ? "s" : ""}, so the record's true label no longer applies.`;
+      return;
+    }
+    const actual = state.loaded.class;
+    const text = document.createElement("span");
+    text.textContent = "True label:";
+    const truth = document.createElement("span");
+    truth.className = "pill " + (actual === "anomaly" ? "attack" : "normal");
+    truth.textContent = label(actual);
+    const verdict = document.createElement("span");
+    verdict.className = "pill " + (predicted === actual ? "ok" : "bad");
+    verdict.textContent = predicted === actual ? "✓ model is correct" : "✗ model is wrong";
+    box.append(text, truth, verdict);
+  }
+
+  // ---------------- Tabs ----------------
+  function setupTabs() {
+    $("tab-check").addEventListener("click", () => showTab("check"));
+    $("tab-test").addEventListener("click", () => showTab("test"));
+  }
+
+  function showTab(name) {
+    state.tab = name;
+    $("tab-check").setAttribute("aria-selected", String(name === "check"));
+    $("tab-test").setAttribute("aria-selected", String(name === "test"));
+    $("panel-check").hidden = name !== "check";
+    $("panel-test").hidden = name !== "test";
+    history.replaceState(null, "", "#" + name);
+    if (name === "test") runTest();
+  }
+
+  // ---------------- Tab 2: whole test set ----------------
+  function runTest() {
+    const model = state.model;
+    if (state.results[model]) { renderTest(); return; }
+    if (state.running) return;                      // another model is still being calculated
+    state.running = model;
+    const records = state.records, layers = state.layers[model], inputs = state.spec.inputs;
+    const classIndex = Object.fromEntries(state.spec.classes.map((c, k) => [c, k]));
+    const n = records.length;
+    const result = { predicted: new Uint8Array(n), actual: new Uint8Array(n), confidence: new Float32Array(n) };
+    const bar = $("progress");
+    bar.hidden = false;
+    $("stats").innerHTML = "";
+    let i = 0;
+    (function step() {
+      const end = Math.min(n, i + 2000);
+      for (; i < end; i++) {
+        const p = NIDS.predict(layers, NIDS.encode(records[i], inputs));
+        const best = argmax(p);
+        result.predicted[i] = best;
+        result.confidence[i] = p[best];
+        result.actual[i] = classIndex[records[i].class];
+      }
+      bar.firstElementChild.style.width = pct(i / n, 0);
+      if (i < n) { setTimeout(step, 0); return; }
+      state.results[model] = result;
+      state.running = null;
+      bar.hidden = true;
+      if (state.tab === "test") runTest();           // shows this model, or starts the newly selected one
+    })();
+  }
+
+  function renderTest() {
+    const r = state.results[state.model];
+    const classes = state.spec.classes;
+    const n = r.actual.length;
+    const A = classes.indexOf("anomaly"), N = classes.indexOf("normal");
+    const cm = classes.map(() => classes.map(() => 0));
+    let correct = 0;
+    for (let i = 0; i < n; i++) {
+      cm[r.actual[i]][r.predicted[i]]++;
+      if (r.actual[i] === r.predicted[i]) correct++;
+    }
+
+    const stats = [
+      ["Test accuracy", pct(correct / n, 2)],
+      ["Correct predictions", fmt(correct)],
+      ["Incorrect predictions", fmt(n - correct)],
+      ["Total test records", fmt(n)],
+    ];
+    $("stats").innerHTML = stats.map(([l, v]) =>
+      `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
+
+    const rowTotal = (k) => cm[k].reduce((a, b) => a + b, 0);
+    const cell = (a, p) => {
+      const share = rowTotal(a) ? cm[a][p] / rowTotal(a) : 0;
+      return `<td class="cell ${a === p ? "good" : "wrong"}">${fmt(cm[a][p])}<span class="sub">${pct(share)} of actual</span></td>`;
+    };
+    $("cm").innerHTML = `
+      <table class="cm">
+        <thead><tr><th>Actual ↓ / Predicted →</th><th>${label("anomaly")}</th><th>${label("normal")}</th></tr></thead>
+        <tbody>
+          <tr><th>${label("anomaly")}</th>${cell(A, A)}${cell(A, N)}</tr>
+          <tr><th>${label("normal")}</th>${cell(N, A)}${cell(N, N)}</tr>
+        </tbody>
+      </table>`;
+
+    const caught = cm[A][A], missed = cm[A][N], falseAlarms = cm[N][A];
+    $("meaning").innerHTML = `
+      <li><strong>${pct(caught / rowTotal(A))}</strong> of attacks were detected (${fmt(caught)} of ${fmt(rowTotal(A))}).</li>
+      <li><strong>${fmt(missed)}</strong> attacks were missed and classified as normal traffic: the more dangerous mistake.</li>
+      <li><strong>${fmt(falseAlarms)}</strong> normal connections were flagged as attacks (false alarms, ${pct(falseAlarms / rowTotal(N))} of normal traffic).</li>
+      <li>The test set contains attack types that never appear in the training data, which makes it harder than the validation data.</li>`;
+
+    renderTable();
+  }
+
+  function setupTable() {
+    document.querySelectorAll(".filters .btn").forEach((b) => b.addEventListener("click", () => {
+      state.filter = b.dataset.filter;
+      state.page = 0;
+      document.querySelectorAll(".filters .btn").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      renderTable();
+    }));
+    $("prev-page").addEventListener("click", () => { state.page--; renderTable(); });
+    $("next-page").addEventListener("click", () => { state.page++; renderTable(); });
+    $("rows").addEventListener("click", (e) => {
+      const button = e.target.closest("button[data-record]");
+      if (!button) return;
+      loadRecord(button.dataset.record);
+      showTab("check");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  function renderTable() {
+    const r = state.results[state.model];
+    if (!r) return;
+    const classes = state.spec.classes;
+    const rows = [];
+    for (let i = 0; i < r.actual.length; i++) {
+      const ok = r.actual[i] === r.predicted[i];
+      if (state.filter === "all" || (state.filter === "correct") === ok) rows.push(i);
+    }
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    state.page = Math.max(0, Math.min(pages - 1, state.page));
+    const slice = rows.slice(state.page * PAGE_SIZE, (state.page + 1) * PAGE_SIZE);
+    $("rows").innerHTML = slice.map((i) => {
+      const actual = classes[r.actual[i]], predicted = classes[r.predicted[i]], ok = actual === predicted;
+      return `<tr><td>${fmt(i)}</td>
+        <td><span class="pill ${actual === "anomaly" ? "attack" : "normal"}">${label(actual)}</span></td>
+        <td><span class="pill ${predicted === "anomaly" ? "attack" : "normal"}">${label(predicted)}</span></td>
+        <td>${pct(r.confidence[i])}</td>
+        <td><span class="pill ${ok ? "ok" : "bad"}">${ok ? "Correct" : "Incorrect"}</span></td>
+        <td><button type="button" class="btn small" data-record="${i}">Open</button></td></tr>`;
+    }).join("");
+    $("page-info").textContent = `Page ${state.page + 1} of ${fmt(pages)} · ${fmt(rows.length)} records`;
+    $("prev-page").disabled = state.page === 0;
+    $("next-page").disabled = state.page >= pages - 1;
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
