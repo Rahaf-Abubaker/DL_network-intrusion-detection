@@ -18,8 +18,11 @@ Each record has 41 features (for example `duration`, `protocol_type`, `service`,
 ## Model
 
 ```
-input (122) → Dense 64 (ReLU) → Dense 16 (ReLU, latent code) ─┬→ Dense 64 (ReLU) → reconstruction (122, linear)
-                                                              └→ classification (2, softmax)
+input (122 features)
+  → Dense 64, ReLU
+  → Dense 16, ReLU  (latent code)
+      ├→ Dense 64, ReLU → reconstruction (122, linear)
+      └→ classification (2, softmax)
 ```
 
 - **Preprocessing:** `protocol_type`, `service` and `flag` one-hot encoded (84 columns); the 38 numeric features standardised, giving 122 inputs.
@@ -46,24 +49,24 @@ input (122) → Dense 64 (ReLU) → Dense 16 (ReLU, latent code) ─┬→ Dense
 ## Repository structure
 
 ```
-├── Autoencoder_NSL_Project.ipynb         # full pipeline: preprocessing → model → training → evaluation → tuning → SHAP → saving
-├── docs/                                 # the web app published with GitHub Pages
-│   ├── index.html                        #   page and user interface
-│   ├── nids.js                           #   preprocessing + model calculation in the browser
-│   ├── model.json                        #   exported weights and preprocessing settings
-│   └── test_data.csv                     #   test records shown in the app
-├── export_web_model.py                   # creates docs/model.json from the saved models (no TensorFlow needed)
-├── artifacts/                            # saved by the notebook
-│   ├── original_model.keras              #   model before tuning
-│   ├── tuned_model.keras                 #   model after learning-rate tuning
-│   ├── one_hot_encoder.joblib            #   fitted one-hot encoder
-│   ├── standard_scaler.joblib            #   fitted scaler
-│   ├── label_encoder.joblib              #   class labels
-│   └── metadata.json                     #   column order
-├── app.py                                # alternative Gradio version of the interface (used for testing in Colab)
-├── requirements.txt                      # exact library versions used in Colab (Python 3.13)
-├── train_data.csv, test_data.csv         # NSL-KDD data
-└── KDDTrain+.arff, KDDTest+.arff         # original NSL-KDD files
+├── Autoencoder_NSL_Project.ipynb  # full pipeline: training, evaluation, tuning, SHAP
+├── docs/                          # the web app (GitHub Pages)
+│   ├── index.html                 #   page and user interface
+│   ├── nids.js                    #   preprocessing + model calculation in the browser
+│   ├── model.json                 #   exported weights and preprocessing settings
+│   └── test_data.csv              #   test records shown in the app
+├── export_web_model.py            # creates docs/model.json from the saved models
+├── artifacts/                     # saved by the notebook
+│   ├── original_model.keras       #   model before tuning
+│   ├── tuned_model.keras          #   model after learning-rate tuning
+│   ├── one_hot_encoder.joblib     #   fitted one-hot encoder
+│   ├── standard_scaler.joblib     #   fitted scaler
+│   ├── label_encoder.joblib       #   class labels
+│   └── metadata.json              #   column order
+├── app.py                         # Gradio version of the interface (testing in Colab)
+├── requirements.txt               # library versions used in Colab (Python 3.13)
+├── train_data.csv, test_data.csv  # NSL-KDD data
+└── KDDTrain+.arff, KDDTest+.arff  # original NSL-KDD files
 ```
 
 ## How to run
