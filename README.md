@@ -72,15 +72,6 @@ input (122) → Dense 64 (ReLU) → Dense 16 (ReLU, latent code) ─┬→ Dense
 
 Open the live demo link above. Everything runs in the browser: the model calculation happens on your device and nothing is uploaded.
 
-To try it on your own computer, serve the `docs` folder (opening `index.html` directly does not work, because browsers block loading local files):
-
-```bash
-cd docs
-python -m http.server
-```
-
-Then open http://localhost:8000.
-
 ### Notebook (Google Colab)
 
 1. Open `Autoencoder_NSL_Project.ipynb` in Colab.
@@ -91,7 +82,7 @@ Then open http://localhost:8000.
 
 ## Deployment
 
-The web app is hosted with **GitHub Pages**: repository **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`, folder `/docs`. It is a static site, so it is free, never goes to sleep and loads instantly.
+The web app is a static site hosted on **GitHub Pages**: free, always online, and the model runs in the visitor's browser.
 
 ## Limitations
 
