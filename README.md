@@ -46,7 +46,7 @@ input (122) → Dense 64 (ReLU) → Dense 16 (ReLU, latent code) ─┬→ Dense
 ## Repository structure
 
 ```
-├── Autoencoder_NSL_Project.ipynb   # full pipeline: preprocessing → model → training → evaluation → tuning → SHAP → saving
+├── Autoencoder_NSL_Project.ipynb         # full pipeline: preprocessing → model → training → evaluation → tuning → SHAP → saving
 ├── docs/                                 # the web app published with GitHub Pages
 │   ├── index.html                        #   page and user interface
 │   ├── nids.js                           #   preprocessing + model calculation in the browser
@@ -60,7 +60,7 @@ input (122) → Dense 64 (ReLU) → Dense 16 (ReLU, latent code) ─┬→ Dense
 │   ├── standard_scaler.joblib            #   fitted scaler
 │   ├── label_encoder.joblib              #   class labels
 │   └── metadata.json                     #   column order
-├── app.py                                # Gradio version of the app (for Colab or running locally)
+├── app.py                                # alternative Gradio version of the interface (used for testing in Colab)
 ├── requirements.txt                      # exact library versions used in Colab (Python 3.13)
 ├── train_data.csv, test_data.csv         # NSL-KDD data
 └── KDDTrain+.arff, KDDTest+.arff         # original NSL-KDD files
@@ -87,20 +87,7 @@ Then open http://localhost:8000.
 2. Put `train_data.csv` and `test_data.csv` in your Google Drive (`MyDrive`). The notebook mounts Drive and reads them from there.
 3. **Runtime → Run all.** The Deployment section saves the models and preprocessing objects to `artifacts/`.
 
-### Updating the web app after retraining
-
-1. Copy the new `artifacts/` folder from Colab into this repository.
-2. Run `python export_web_model.py`. It rewrites `docs/model.json` and prints the test accuracy, so you can check it matches the notebook.
-3. Commit and push. GitHub Pages updates the site automatically.
-
-### Gradio version (optional)
-
-Needs the `artifacts/` folder and the Python version noted in `requirements.txt`.
-
-```bash
-pip install -r requirements.txt
-python app.py
-```
+`app.py` is an alternative version of the interface built with Gradio, used for testing in Colab.
 
 ## Deployment
 
