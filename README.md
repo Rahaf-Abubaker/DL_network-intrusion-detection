@@ -25,25 +25,26 @@ input (122 features)
       └→ classification (2, softmax)
 ```
 
-- **Preprocessing:** `protocol_type`, `service` and `flag` one-hot encoded (84 columns); the 38 numeric features standardised, giving 122 inputs.
-- **Losses:** Huber loss (δ = 1) for the reconstruction, sparse categorical cross-entropy for the classification, added together. Huber is used instead of mean squared error because a few records have extreme values that MSE would weight heavily.
+- **Preprocessing:** `protocol_type`, `service` and `flag` one-hot encoded (84 columns); the 38 numeric features standardised, giving 122 inputs. The training file is split into training and validation sets first, and the encoder, scaler and label encoder are fitted on the training split only, so no information from the validation or test data leaks into training.
+- **Losses:** Huber loss (δ = 1) for the reconstruction, sparse categorical cross-entropy for the classification. The total loss is 0.5 × reconstruction + 1.0 × classification, so training focuses on telling normal traffic from attacks. Huber is used instead of mean squared error because a few records have extreme values that MSE would weight heavily.
 - **Training:** Adam (learning rate 0.001), batch size 32, up to 30 epochs with early stopping on validation loss (patience 3); 80/20 stratified training/validation split; random seed 42.
-- **Tuning:** learning rates 0.001, 0.0005 and 0.0001 compared on validation loss; the best one is evaluated on the test set against the original model.
+- **Tuning:** learning rates 0.0003, 0.0006 and 0.0001 compared on validation loss; the best one (0.0006) is evaluated on the test set against the original model.
 - **Explainability:** SHAP (KernelExplainer) shows the 10 features that most affected the attack probability for a test record.
 
 ## Results (test set, 22,544 records)
 
-| Metric | Original model (lr 0.001) | Tuned model (lr 0.0005) |
+| Metric | Original model (lr 0.001) | Tuned model (lr 0.0006) |
 |---|---:|---:|
-| Accuracy | **0.8042** | 0.7849 |
-| Precision (weighted) | 0.8508 | 0.8419 |
-| Recall (weighted) | 0.8042 | 0.7849 |
-| F1-score (weighted) | 0.8031 | 0.7827 |
-| Attacks detected (anomaly recall) | 67.8% | 64% |
-| False alarms (normal traffic flagged) | 2.9% | 3% |
+| Accuracy | **0.8034** | 0.8009 |
+| Precision (weighted) | 0.8502 | 0.8491 |
+| Recall (weighted) | 0.8034 | 0.8009 |
+| F1-score (weighted) | 0.8023 | 0.7997 |
+| Attacks detected (anomaly recall) | 67.7% | 67.2% |
+| False alarms (normal traffic flagged) | 3.0% | 2.9% |
 
-- **Reconstruction loss experiment:** Huber improved the original model from 80.04% (MSE) to 80.42% test accuracy.
-- **Tuning:** learning rates 0.001 and 0.0005 reached almost the same validation loss (0.0138 vs 0.0134), but 0.0005 generalised worse to the test set, so the original model is the main result.
+- **Loss weighting:** weighting the reconstruction loss by 0.5 raised the original model's test accuracy from 79.39% (equal weights) to 80.34%.
+- **Reconstruction loss experiment:** in an earlier version (encoder and scaler fitted before the validation split, equal loss weights), Huber improved the original model from 80.04% (MSE) to 80.42% test accuracy.
+- **Tuning:** 0.0006 reached the lowest validation loss of the three learning rates tried (0.0110, vs 0.0118 for 0.0003 and 0.0156 for 0.0001), but it scored slightly lower than the original model on the test set, so the original model is the main result.
 - **Validation vs test:** test scores are lower than validation scores because the test file contains attack types the model never saw during training.
 
 ## Repository structure
@@ -91,5 +92,4 @@ The web app is a static site hosted on **GitHub Pages**: free, always online, an
 
 - **Binary only:** the labels are `normal` / `anomaly`, so specific attack types are not predicted.
 - **Missed attacks:** about a third of the test attacks are classified as normal, mainly attack types that do not appear in the training data.
-- **Slightly optimistic validation scores:** the encoder and scaler are fitted on the full training file before the validation split. The test set is not affected.
 - **Approximate SHAP values:** SHAP explains the 122 encoded inputs (e.g. `service_http`) and estimates values from samples.
