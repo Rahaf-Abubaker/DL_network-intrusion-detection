@@ -16,7 +16,7 @@
     --primary: #0891B2; --primary-2: #2563EB; --ring: rgba(8, 145, 178, .22);
     --attack: #B91C1C; --attack-bg: #FEF2F2; --attack-border: #FECACA; --attack-bar: #EF4444;
     --normal: #15803D; --normal-bg: #F0FDF4; --normal-border: #BBF7D0; --normal-bar: #22C55E;
-    --changed: #D97706;
+    --changed: #D97706; --toward-normal: #3B82F6;
     --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
     --shadow-lg: 0 10px 30px rgba(15, 23, 42, .08);
     --radius: 14px;
@@ -27,7 +27,7 @@
       --text: #E2E8F0; --muted: #94A3B8; --label: #67E8F9; --ring: rgba(103, 232, 249, .25);
       --attack: #FCA5A5; --attack-bg: #2A1316; --attack-border: #7F1D1D;
       --normal: #86EFAC; --normal-bg: #0E2A1A; --normal-border: #166534;
-      --changed: #FBBF24;
+      --changed: #FBBF24; --toward-normal: #60A5FA;
       --shadow: 0 1px 3px rgba(0, 0, 0, .45); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .35);
     }
   }
@@ -82,8 +82,9 @@
   }
   .card h3 { margin: 0 0 12px; font-size: 15px; }
   .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
-  .sticky { position: sticky; top: 16px; }
-  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } .sticky { position: static; } }
+  .sticky { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding-bottom: 2px; scrollbar-width: thin; }
+  .sticky > .card + .card { margin-top: 16px; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } .sticky { position: static; max-height: none; } }
   .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
 
   /* Record picker */
@@ -151,6 +152,21 @@
   .pill.attack { background: var(--attack-bg); color: var(--attack); border-color: var(--attack-border); }
   .pill.normal { background: var(--normal-bg); color: var(--normal); border-color: var(--normal-border); }
 
+  /* SHAP explanation */
+  .card h3 small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
+  .shap-intro { margin: -4px 0 12px; }
+  #shap-progress { margin: 12px 0 0; }
+  .shap-rows { display: grid; gap: 7px; margin-top: 4px; }
+  .shap-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 50px; gap: 10px; align-items: center; font-size: 12px; }
+  .shap-name { overflow-wrap: anywhere; line-height: 1.3; font-weight: 600; }
+  .shap-name span { color: var(--muted); font-weight: 500; }
+  .shap-track { position: relative; height: 14px; }
+  .shap-track .zero { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--muted); opacity: .5; }
+  .shap-track .fill { position: absolute; top: 0; height: 100%; width: 0; border-radius: 3px; transition: width .45s ease; }
+  .shap-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
   /* Test-set tab */
   .progress { height: 6px; background: var(--surface); border-radius: 999px; overflow: hidden; margin-bottom: 16px; border: 1px solid var(--border); }
   .progress > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--primary-2)); transition: width .1s; }
@@ -187,7 +203,7 @@
       <div class="logo" aria-hidden="true">🛡️</div>
       <div>
         <h1>Network Intrusion Detection System</h1>
-        <p>An autoencoder-based classifier trained on the NSL-KDD dataset. Check a single network connection, or review how the model performs on the whole test set.</p>
+        <p>An autoencoder-based classifier trained on the NSL-KDD dataset. Check a single network connection and see why the model decided, or review how the model performs on the whole test set.</p>
       </div>
     </div>
     <div class="badges">
@@ -237,6 +253,22 @@
           <div class="probs" id="probs"></div>
           <div class="truth" id="truth"></div>
           <p class="hint">The prediction updates instantly as you edit any value.</p>
+        </div>
+        <div class="card" id="shap-card">
+          <h3>Why this prediction? <small>SHAP · original model</small></h3>
+          <p class="hint shap-intro">Shows which inputs pushed the original model towards “attack” or “normal” for this connection.</p>
+          <button type="button" class="btn" id="shap-btn">💡 Explain this prediction</button>
+          <div class="progress" id="shap-progress" hidden><span></span></div>
+          <div id="shap-result" hidden>
+            <div class="shap-rows" id="shap-rows"></div>
+            <div class="legend">
+              <span><i style="background: var(--attack-bar)"></i>Towards attack</span>
+              <span><i style="background: var(--toward-normal)"></i>Towards normal</span>
+            </div>
+            <p class="hint" id="shap-sum"></p>
+          </div>
+          <p class="hint" id="shap-model-note" hidden>The tuned model is selected above, but this explanation is for the original model.</p>
+          <p class="hint">Kernel SHAP with the notebook's settings: 100 background training connections, 2,000 samples, the 10 most important inputs.</p>
         </div>
       </aside>
     </div>
@@ -339,6 +371,7 @@
     setupPicker();
     setupTabs();
     setupTable();
+    setupShap();
     loadRecord(0);
     showTab(location.hash === "#test" ? "test" : "check");
   }
@@ -470,9 +503,12 @@
         `${invalid.length} value${invalid.length > 1 ? "s are" : " is"} empty or negative.`);
       $("probs").innerHTML = "";
       $("truth").textContent = "";
+      updateShap(null);
       return;
     }
-    const probs = NIDS.predict(state.layers[state.model], NIDS.encode(record, state.spec.inputs));
+    const x = NIDS.encode(record, state.spec.inputs);
+    updateShap(x);
+    const probs = NIDS.predict(state.layers[state.model], x);
     const classes = state.spec.classes;
     const best = argmax(probs);
     const isAttack = classes[best] === "anomaly";
@@ -527,6 +563,87 @@
     verdict.className = "pill " + (predicted === actual ? "ok" : "bad");
     verdict.textContent = predicted === actual ? "✓ model is correct" : "✗ model is wrong";
     box.append(text, truth, verdict);
+  }
+
+  // ---------------- SHAP explanation (original model only) ----------------
+  function setupShap() {
+    if (!state.spec.shap) { $("shap-card").hidden = true; return; }
+    $("shap-btn").addEventListener("click", runShap);
+  }
+
+  /** Called on every prediction: an explanation is kept only while the inputs stay the same. */
+  function updateShap(x) {
+    const s = state.spec.shap;
+    if (!s) return;
+    $("shap-model-note").hidden = state.model === s.model;
+    const key = x ? x.join(",") : null;
+    if (key === state.shapKey) return;               // e.g. only the model choice changed
+    state.shapKey = key;
+    state.shapJob = null;                            // stops a calculation for the old inputs
+    $("shap-result").hidden = true;
+    $("shap-progress").hidden = true;
+    $("shap-btn").hidden = false;
+    $("shap-btn").disabled = !x;
+  }
+
+  function runShap() {
+    const { record, invalid } = readForm();
+    if (invalid.length) return;
+    const spec = state.spec, s = spec.shap;
+    if (!state.shapBackground) {
+      state.shapBackground = s.background.map((row) =>
+        NIDS.encode(Object.fromEntries(spec.features.map((f, i) => [f, row[i]])), spec.inputs));
+    }
+    const job = NIDS.createKernelShap(state.layers[s.model], NIDS.encode(record, spec.inputs), state.shapBackground,
+      { output: spec.classes.indexOf("anomaly"), nsamples: s.nsamples, numFeatures: s.num_features, seed: s.seed });
+    state.shapJob = job;
+    $("shap-btn").hidden = true;
+    const bar = $("shap-progress");
+    bar.hidden = false;
+    bar.firstElementChild.style.width = "0%";
+    (function step() {
+      if (state.shapJob !== job) return;             // the inputs changed in the meantime
+      const done = job.step(100);
+      bar.firstElementChild.style.width = pct(done, 0);
+      if (done < 1) { setTimeout(step, 0); return; }
+      state.shapJob = null;
+      bar.hidden = true;
+      renderShap(job.result(), record);
+    })();
+  }
+
+  function renderShap(res, record) {
+    const inputs = state.spec.inputs;
+    const top = [...res.phi.keys()].filter((i) => res.phi[i] !== 0)
+      .sort((a, b) => Math.abs(res.phi[b]) - Math.abs(res.phi[a])).slice(0, 10);
+    const maxPos = Math.max(0, ...top.map((i) => res.phi[i]));
+    const maxNeg = Math.max(0, ...top.map((i) => -res.phi[i]));
+    const span = maxPos + maxNeg || 1;
+    const zero = (maxNeg / span) * 100;
+    const box = $("shap-rows");
+    box.innerHTML = "";
+    for (const i of top) {
+      const [kind, col, cat] = inputs[i], v = res.phi[i];
+      const row = document.createElement("div");
+      row.className = "shap-row";
+      row.innerHTML = `<div class="shap-name"><span></span></div>
+        <div class="shap-track"><span class="zero"></span><span class="fill"></span></div><div class="shap-val"></div>`;
+      const name = row.querySelector(".shap-name");
+      name.prepend(kind === "num" ? col : `${col}_${cat}`);
+      name.querySelector("span").textContent = " = " + (kind === "num" ? record[col] : record[col] === cat ? 1 : 0);
+      row.querySelector(".zero").style.left = zero + "%";
+      const fill = row.querySelector(".fill");
+      const width = (Math.abs(v) / span) * 100;
+      fill.style.left = (v > 0 ? zero : zero - width) + "%";
+      fill.style.background = v > 0 ? "var(--attack-bar)" : "var(--toward-normal)";
+      row.querySelector(".shap-val").textContent = (v > 0 ? "+" : "−") + Math.abs(v).toFixed(3);
+      box.appendChild(row);
+      requestAnimationFrame(() => { fill.style.width = width + "%"; });
+    }
+    const diff = res.fx - res.base;
+    $("shap-sum").textContent = `Attack probability ${res.fx.toFixed(3)} = ${res.base.toFixed(3)} (average over the ` +
+      `background connections) ${diff < 0 ? "−" : "+"} ${Math.abs(diff).toFixed(3)} (sum of the ${top.length} values above).`;
+    $("shap-result").hidden = false;
   }
 
   // ---------------- Tabs ----------------

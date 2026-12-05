@@ -29,7 +29,7 @@ input (122 features)
 - **Losses:** Huber loss (δ = 1) for the reconstruction, sparse categorical cross-entropy for the classification. The total loss is 0.5 × reconstruction + 1.0 × classification, so training focuses on telling normal traffic from attacks. Huber is used instead of mean squared error because a few records have extreme values that MSE would weight heavily.
 - **Training:** Adam (learning rate 0.001), batch size 32, up to 30 epochs with early stopping on validation loss (patience 3); 80/20 stratified training/validation split; random seed 42.
 - **Tuning:** learning rates 0.0003, 0.0006 and 0.0001 compared on validation loss; the best one (0.0003) is evaluated on the test set against the original model.
-- **Explainability:** SHAP (KernelExplainer) shows the 10 features that most affected the original model's attack probability for a test record.
+- **Explainability:** SHAP (KernelExplainer) shows the 10 features that most affected the original model's attack probability for a test record. The web app runs the same calculation in the browser for any connection.
 
 ## Results (test set, 22,544 records)
 
@@ -53,8 +53,8 @@ input (122 features)
 ├── Autoencoder_NSL_Project.ipynb  # full pipeline: training, evaluation, tuning, SHAP
 ├── docs/                          # the web app (GitHub Pages)
 │   ├── index.html                 #   page and user interface
-│   ├── nids.js                    #   preprocessing + model calculation in the browser
-│   ├── model.json                 #   exported weights and preprocessing settings
+│   ├── nids.js                    #   preprocessing, model calculation and SHAP in the browser
+│   ├── model.json                 #   exported weights, preprocessing settings, SHAP background
 │   └── test_data.csv              #   test records shown in the app
 ├── export_web_model.py            # creates docs/model.json from the saved models
 ├── artifacts/                     # saved by the notebook
@@ -74,7 +74,7 @@ input (122 features)
 
 ### Web app
 
-Open the live demo link above. Everything runs in the browser: the model calculation happens on your device and nothing is uploaded.
+Open the live demo link above. Everything runs in the browser: the model calculation happens on your device and nothing is uploaded. In **Check a connection**, *Explain this prediction* shows which features pushed the original model towards attack or normal (SHAP with the notebook's settings).
 
 ### Notebook (Google Colab)
 
@@ -92,4 +92,4 @@ The web app is a static site hosted on **GitHub Pages**: free, always online, an
 
 - **Binary only:** the labels are `normal` / `anomaly`, so specific attack types are not predicted.
 - **Missed attacks:** about a third of the test attacks are classified as normal, mainly attack types that do not appear in the training data.
-- **Approximate SHAP values:** SHAP explains the 122 encoded inputs (e.g. `service_http`) and estimates values from samples.
+- **Approximate SHAP values:** SHAP explains the 122 encoded inputs (e.g. `service_http`) and estimates values from random samples, so the web app's values can differ slightly from the notebook's.

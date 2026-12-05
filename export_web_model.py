@@ -4,7 +4,8 @@ Export the trained models for the web page in docs/ (hosted on GitHub Pages).
 The web page runs the model inside the visitor's browser, so it needs the model's numbers in a
 format JavaScript can read. This script reads the files saved by the notebook's Deployment section
 (no TensorFlow needed) and writes:
-  docs/model.json     - preprocessing settings + the weights used to classify a connection
+  docs/model.json     - preprocessing settings + the weights used to classify a connection,
+                        and the background records for the SHAP explanation of the original model
   docs/test_data.csv  - the NSL-KDD test records the page lets you load
 
 It then recalculates the test accuracy with exactly the same math the web page uses, so you can
@@ -22,6 +23,8 @@ import h5py
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.utils import shuffle
 
 ROOT = Path(__file__).resolve().parent
 ARTIFACTS = ROOT / "artifacts"
@@ -31,6 +34,10 @@ MODEL_FILES = {
     "Hyperparameter-Tuned Model": "tuned_model.keras",
 }
 SUPPORTED_ACTIVATIONS = {"relu", "linear", "softmax", "sigmoid", "tanh"}
+
+# SHAP settings of the notebook's explainability cell (the page explains the original model only)
+SEED = 42
+SHAP = {"model": "Original Model", "background_size": 100, "nsamples": 2000, "num_features": 10}
 
 
 def short_float(x):
@@ -133,6 +140,19 @@ def predict(layers, X):
     return h
 
 
+def shap_background(features):
+    """The notebook's SHAP background as raw records: shap.sample(x_train, 100, random_state=42).
+
+    x_train is the training part of train_test_split(xtr, ytr, test_size=0.2, random_state=42,
+    stratify=ytr), and shap.sample keeps the first 100 rows of sklearn.utils.shuffle(x_train)."""
+    train = pd.read_csv(ROOT / "train_data.csv")
+    xtr, ytr = train.drop(columns=["class"]), train["class"]
+    x_train_raw, _, _, _ = train_test_split(xtr, ytr, test_size=0.2, random_state=SEED, stratify=ytr)
+    rows = shuffle(np.arange(len(x_train_raw)), n_samples=SHAP["background_size"], random_state=SEED)
+    background = x_train_raw.iloc[rows][features]
+    return [[v.item() if hasattr(v, "item") else v for v in row] for row in background.itertuples(index=False)]
+
+
 def main():
     meta = json.loads((ARTIFACTS / "metadata.json").read_text(encoding="utf-8"))
     ohe = joblib.load(ARTIFACTS / "one_hot_encoder.joblib")
@@ -170,6 +190,8 @@ def main():
         "inputs": inputs,
         "classes": [str(c) for c in le.classes_],
         "models": {label: {"layers": layers, **details[label]} for label, layers in models.items()},
+        "shap": {"model": SHAP["model"], "nsamples": SHAP["nsamples"], "num_features": SHAP["num_features"],
+                 "seed": SEED, "background": shap_background(meta["raw_feature_columns"])},
     }
     DOCS.mkdir(exist_ok=True)
     (DOCS / "model.json").write_text(json.dumps(web_model, separators=(",", ":")), encoding="utf-8")
