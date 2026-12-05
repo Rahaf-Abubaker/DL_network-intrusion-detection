@@ -215,5 +215,5 @@
     "anomaly",
     "normal"
   ],
-  "best_learning_rate": 0.0006
+  "best_learning_rate": 0.0003
 }
